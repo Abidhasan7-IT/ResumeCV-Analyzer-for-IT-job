@@ -81,6 +81,7 @@ def extract_text(uploaded_file) -> str:
 
 def clean_text(text: str) -> str:
     text = text.lower()
+    # Keep important characters for skills (+, #, ., -, /)
     text = re.sub(r"[^a-z0-9\s\+\#\./-]", " ", text)
     return text
  
@@ -95,7 +96,6 @@ def extract_skills(text: str) -> set:
     cleaned = clean_text(text)
     found = set()
     for skill in SKILL_BANK:
-        # word-boundary-ish match, works for multi-word phrases too
         pattern = r"(?<![a-z0-9])" + re.escape(skill) + r"(?![a-z0-9])"
         if re.search(pattern, cleaned):
             found.add(skill)
@@ -103,13 +103,27 @@ def extract_skills(text: str) -> set:
  
  
 def tfidf_similarity(resume_text: str, jd_text: str) -> float:
-    vectorizer = TfidfVectorizer(stop_words="english")
+    # Use a more flexible vectorizer with n-grams to capture phrases better
+    vectorizer = TfidfVectorizer(
+        stop_words="english", 
+        ngram_range=(1, 2),  # Include bigrams
+        max_features=500,
+        min_df=1
+    )
     matrix = vectorizer.fit_transform([resume_text, jd_text])
     sim = cosine_similarity(matrix[0:1], matrix[1:2])[0][0]
-    return round(sim * 100, 1)
+    # Multiply the score slightly to make it more meaningful for display
+    # This gives a better spread of scores
+    adjusted_score = min(100, max(0, sim * 120))  # Cap at 100
+    return round(adjusted_score, 1)
  
 def top_jd_keywords(jd_text: str, n: int = 25):
-    vectorizer = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), max_features=200)
+    vectorizer = TfidfVectorizer(
+        stop_words="english", 
+        ngram_range=(1, 2), 
+        max_features=200,
+        min_df=1
+    )
     matrix = vectorizer.fit_transform([jd_text])
     scores = matrix.toarray()[0]
     terms = vectorizer.get_feature_names_out()
